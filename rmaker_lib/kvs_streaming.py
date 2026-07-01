@@ -90,6 +90,7 @@ except ImportError:
 
 from rmaker_lib.logger import log
 from rmaker_lib.aws_credentials import AWSCredentials
+from rmaker_lib.video_recording import BucketedVideoRecorder
 
 
 class VideoStatistics:
@@ -97,7 +98,8 @@ class VideoStatistics:
 
     def __init__(self):
         self.frames_received = 0
-        self.start_time = time.time()
+        self.start_time = None          # set on first frame so Elapsed matches the video
+        self._init_time = time.time()   # fallback before the first frame arrives
         self.resolution = None
         self.codec = None
         # Per-interval tracking for instantaneous FPS
@@ -112,6 +114,8 @@ class VideoStatistics:
 
     def update_frame(self, resolution=None, codec=None):
         """Update statistics with a new decoded frame."""
+        if self.start_time is None:
+            self.start_time = time.time()  # Elapsed counts from the first frame
         self.frames_received += 1
         self._interval_frames += 1
         if resolution:
@@ -151,7 +155,7 @@ class VideoStatistics:
 
         resolution_str = f"{self.resolution[0]}x{self.resolution[1]}" if self.resolution else "Unknown"
         codec_str = self.codec or "Unknown"
-        elapsed_total = now - self.start_time
+        elapsed_total = now - (self.start_time or self._init_time)
 
         return (
             f"[STATS] Frames: {self.frames_received} | "
@@ -213,13 +217,11 @@ class KVSViewerTrack(VideoStreamTrack):
             # Update statistics
             self.stats.update_frame(resolution=(width, height), codec="H264")
 
-            # Save frame if needed
-            if self.save_path and self.writer is None:
-                fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-                self.writer = cv2.VideoWriter(self.save_path, fourcc, 30.0, (width, height))
-
-            if self.writer:
-                self.writer.write(img)
+            # NOTE: Frame saving is centralized in
+            # KVSStreamingClient._consume_video_frames (the canonical consumer that
+            # reads the remote track directly). This wrapper is not pulled during
+            # recvonly streaming; saving here would race the run loop and bypass the
+            # bucketed recorder, so it is intentionally omitted.
 
             # Display or return frame
             if self.show_video:
@@ -301,6 +303,7 @@ class KVSStreamingClient:
         self.kvs_client = None
         self.running = False
         self._frame_task = None
+        self._recorder = None  # BucketedVideoRecorder, created on first saved frame
         self._stream_start_time = None
         self._duration = None
 
@@ -486,18 +489,13 @@ class KVSStreamingClient:
                         resolution = (frame.width, frame.height)
                     self.stats.update_frame(resolution=resolution, codec="H264")
 
-                    # Save frame if recording
+                    # Save frame if recording (bucketed resampler -> correct wall-clock duration)
                     if self.save_path and CV2_AVAILABLE:
                         try:
                             img = frame.to_ndarray(format="bgr24")
-                            height, width = img.shape[:2]
-                            if self.video_track_handler and self.video_track_handler.writer is None:
-                                fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-                                self.video_track_handler.writer = cv2.VideoWriter(
-                                    self.save_path, fourcc, 30.0, (width, height))
-                                log.info(f"Video writer initialized: {self.save_path} ({width}x{height})")
-                            if self.video_track_handler and self.video_track_handler.writer:
-                                self.video_track_handler.writer.write(img)
+                            if self._recorder is None:
+                                self._recorder = BucketedVideoRecorder(self.save_path)
+                            self._recorder.add_frame(img, time.time())
                         except Exception as e:
                             log.warning(f"Error saving frame: {e}")
 
@@ -1923,11 +1921,11 @@ class KVSStreamingClient:
         log.info("Stopping KVS stream...")
         self.running = False
 
-        # Release video writer before closing peer connection
-        if self.video_track_handler and hasattr(self.video_track_handler, 'writer') and self.video_track_handler.writer:
-            self.video_track_handler.writer.release()
-            self.video_track_handler.writer = None
-            log.info("Video writer released")
+        # Flush and release the bucketed recorder before closing the connection
+        if self._recorder is not None:
+            self._recorder.close()
+            self._recorder = None
+            log.info("Video recorder closed")
 
         if self.peer_connection:
             await self.peer_connection.close()

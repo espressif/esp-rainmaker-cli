@@ -24,6 +24,7 @@ except ImportError:
 
 # Reuse video handling from kvs_streaming
 from rmaker_lib.kvs_streaming import VideoStatistics, is_video_display_available
+from rmaker_lib.video_recording import BucketedVideoRecorder
 
 try:
     import cv2
@@ -521,16 +522,18 @@ async def _negotiate_and_stream(transport, pc, node_id, show_video, save_path, d
     log.info(f"Reading frames from remote track (kind={remote_video.kind}, state={remote_video.readyState})")
 
     # 10. Stream video
-    video_writer = None
+    recorder = None
     last_stats_time = time.time()
     first_frame_received = False
     consecutive_timeouts = 0
     max_consecutive_timeouts = 6  # 6 * 5s = 30s with no frames
     try:
-        stream_start = time.time()
+        # Duration is measured from the first frame (not connection) so --duration N
+        # yields N seconds of actual video.
+        stream_start = None
         while pc.connectionState == "connected":
             # Check duration limit
-            if duration and (time.time() - stream_start) >= duration:
+            if duration and stream_start and (time.time() - stream_start) >= duration:
                 print(f"\nDuration limit ({duration}s) reached")
                 break
 
@@ -561,8 +564,10 @@ async def _negotiate_and_stream(transport, pc, node_id, show_video, save_path, d
                 continue
 
             consecutive_timeouts = 0
+            now = time.time()
             if not first_frame_received:
                 first_frame_received = True
+                stream_start = now  # anchor duration + recording at the first frame
 
             # Update stats
             resolution = None
@@ -570,23 +575,26 @@ async def _negotiate_and_stream(transport, pc, node_id, show_video, save_path, d
                 resolution = (frame.width, frame.height)
             stats.update_frame(resolution=resolution, codec="H264")
 
-            # Save frame if recording
-            if save_path and CV2_AVAILABLE:
+            # Decode once, reuse for both saving and display
+            img = None
+            if (save_path or show_video) and CV2_AVAILABLE:
                 try:
                     img = frame.to_ndarray(format="bgr24")
-                    height, width = img.shape[:2]
-                    if video_writer is None:
-                        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-                        video_writer = cv2.VideoWriter(save_path, fourcc, 30.0, (width, height))
-                        log.info(f"Video writer initialized: {save_path} ({width}x{height})")
-                    video_writer.write(img)
+                except Exception as e:
+                    log.warning(f"Frame decode error: {e}")
+
+            # Save frame if recording (bucketed resampler -> correct wall-clock duration)
+            if save_path and img is not None:
+                try:
+                    if recorder is None:
+                        recorder = BucketedVideoRecorder(save_path)
+                    recorder.add_frame(img, now)
                 except Exception as e:
                     log.warning(f"Error saving frame: {e}")
 
             # Display video if enabled
-            if show_video and CV2_AVAILABLE:
+            if show_video and img is not None:
                 try:
-                    img = frame.to_ndarray(format="bgr24")
                     h, w = img.shape[:2]
                     img_small = cv2.resize(img, (w // 2, h // 2))
                     cv2.imshow('ESP RainMaker Camera (Local)', img_small)
@@ -615,8 +623,8 @@ async def _negotiate_and_stream(transport, pc, node_id, show_video, save_path, d
     except KeyboardInterrupt:
         print("\nStream interrupted by user")
     finally:
-        if video_writer:
-            video_writer.release()
+        if recorder:
+            recorder.close()
         if stats.frames_received > 0:
             print(f"\nFinal: {stats.get_stats_string()}")
         if show_video and CV2_AVAILABLE:
