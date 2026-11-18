@@ -15,6 +15,10 @@ try:
     from ..common.security.security0 import Security0
     from ..common.security.security1 import Security1
     from ..common.security.security2 import Security2
+    from .prov_local_ctrl_ext import (
+        SET_FRAG_CAP, caps_from_version, endpoint_available, prepare_params_filter,
+        set_params_fragmented, warn_if_unfiltered,
+    )
 except ImportError:
     # For standalone execution
     sys.path.insert(0, os.path.dirname(__file__))
@@ -24,12 +28,20 @@ except ImportError:
         from rmaker_tools.common.security.security0 import Security0
         from rmaker_tools.common.security.security1 import Security1
         from rmaker_tools.common.security.security2 import Security2
+        from rmaker_tools.rmaker_local_ctrl.prov_local_ctrl_ext import (
+            SET_FRAG_CAP, caps_from_version, endpoint_available, prepare_params_filter,
+            set_params_fragmented, warn_if_unfiltered,
+        )
     except ImportError:
         from transport.transport_ble import Transport_BLE
         from transport.transport_http import Transport_HTTP
         from security.security0 import Security0
         from security.security1 import Security1
         from security.security2 import Security2
+        from prov_local_ctrl_ext import (
+            SET_FRAG_CAP, caps_from_version, endpoint_available, prepare_params_filter,
+            set_params_fragmented, warn_if_unfiltered,
+        )
 
 def get_security(secver, sec_patch_ver, username, password, pop='', verbose=False):
     if secver == 2:
@@ -260,7 +272,7 @@ async def sign_via_ch_resp(tp, security_ctx, challenge_str):
         traceback.print_exc()
         return False, None
 
-async def get_raw_params(tp, security_ctx=None, timestamp=None):
+async def get_raw_params(tp, security_ctx=None, timestamp=None, params_filter=None):
     """
     Get params using raw get_params endpoint with fragmentation support.
 
@@ -270,9 +282,10 @@ async def get_raw_params(tp, security_ctx=None, timestamp=None):
     """
     # Use the generic get_raw_data function with data_type=0 (params)
     from .raw_config import get_raw_data
-    return await get_raw_data(tp, data_type=0, security_ctx=security_ctx, timestamp=timestamp)
+    return await get_raw_data(tp, data_type=0, security_ctx=security_ctx, timestamp=timestamp,
+                              params_filter=params_filter)
 
-async def set_raw_params(tp, new_params, security_ctx=None):
+async def set_raw_params(tp, new_params, security_ctx=None, ble_caps=None):
     """
     Set params using raw set_params endpoint
     """
@@ -296,7 +309,18 @@ async def set_raw_params(tp, new_params, security_ctx=None):
             request = params_json
 
         # Send JSON to set_params endpoint
-        response = await tp.send_data('set_params', request)
+        try:
+            response = await tp.send_data('set_params', request)
+        except Exception:
+            if ble_caps is not None and len(request) > 512:
+                json_size = len(params_json.encode('utf-8'))
+                if SET_FRAG_CAP in ble_caps:
+                    hint = 'the device advertises set_frag. Retry with --frag-size 200.'
+                else:
+                    hint = 'the device does not advertise set_frag.'
+                print(f'JSON is {json_size} bytes and exceeds one BLE write with framing. '
+                      f'{hint}', file=sys.stderr)
+            raise
         if not response:
             return {'status': 'error', 'message': 'No response from device'}
 
@@ -357,6 +381,22 @@ async def run_raw_params_operation(nodeid, operation, data=None, **kwargs):
     port = kwargs.get('port', None)
     device_name = kwargs.get('device_name', None)
     sec2_username = kwargs.get('sec2_username', 'wifiprov') or 'wifiprov'
+    params_filter = kwargs.get('params_filter') if operation == 'get_params' else None
+    frag_size = kwargs.get('frag_size') if operation == 'set_params' else None
+    proxy_report = kwargs.get('proxy_report', False)
+
+    if transport.lower() != 'ble' and (params_filter is not None or frag_size is not None):
+        option = '--filter' if params_filter is not None else '--frag-size'
+        return {'status': 'error', 'fatal': True,
+                'message': f'{option} requires --local-raw --transport ble'}
+    if params_filter is not None:
+        if proxy_report or kwargs.get('init'):
+            return {'status': 'error', 'fatal': True,
+                    'message': '--filter cannot be used with --init or --proxy-report'}
+        try:
+            params_filter = prepare_params_filter(params_filter)
+        except ValueError as exc:
+            return {'status': 'error', 'fatal': True, 'message': str(exc)}
 
     # Build service name
     # For BLE transport, prefer device_name if provided, otherwise fallback to nodeid
@@ -429,17 +469,30 @@ async def run_raw_params_operation(nodeid, operation, data=None, **kwargs):
             print("Failed to establish session")
             return None
 
+        caps = caps_from_version(version_response)
+        if caps:
+            print(f"Device rmaker_extra.cap: {', '.join(caps)}")
+
         # Execute operation
         if operation == 'get_params':
             timestamp = kwargs.get('timestamp', None)
-            proxy_report = kwargs.get('proxy_report', False)
+
+            if params_filter is not None:
+                if not endpoint_available(transport_obj, 'get_params'):
+                    return {'status': 'error', 'fatal': True,
+                            'message': 'get_params was not discovered on the BLE service'}
+                params = await get_raw_params(transport_obj, security_obj, timestamp, params_filter)
+                if params is None:
+                    return {'status': 'error', 'fatal': True,
+                            'message': 'Filtered get_params failed; see the preceding error.'}
+                warn_if_unfiltered(params, params_filter, signed=timestamp is not None)
+                return params
 
             # For proxy_report, we need to get params WITHOUT timestamp first,
             # then sign via ch_resp endpoint
             # BUT: if timestamp is explicitly provided (not None), use original flow (send timestamp to node)
             if proxy_report and timestamp is None:
                 print("Proxy-report mode: Getting params without timestamp...")
-                # Get params without timestamp (using protobuf chunking)
                 params = await get_raw_params(transport_obj, security_obj, None)
                 if params is None:
                     print("Failed to get params from device")
@@ -477,13 +530,25 @@ async def run_raw_params_operation(nodeid, operation, data=None, **kwargs):
                 }
                 print("Created final response with node_payload as string and signature")
                 return final_response
-            else:
-                # Normal flow - get params with optional timestamp (using protobuf chunking)
-                params = await get_raw_params(transport_obj, security_obj, timestamp)
-                return params
+            return await get_raw_params(transport_obj, security_obj, timestamp)
         elif operation == 'set_params':
-            result = await set_raw_params(transport_obj, data, security_obj)
-            return result
+            if frag_size is not None:
+                if SET_FRAG_CAP not in caps:
+                    return {
+                        'status': 'error',
+                        'fatal': True,
+                        'message': f'{SET_FRAG_CAP} is not advertised',
+                    }
+                if not endpoint_available(transport_obj, 'set_params'):
+                    return {
+                        'status': 'error',
+                        'fatal': True,
+                        'message': 'set_params endpoint was not discovered',
+                    }
+                return await set_params_fragmented(
+                    transport_obj, security_obj, data, frag_size)
+            return await set_raw_params(transport_obj, data, security_obj,
+                                        ble_caps=caps if transport.lower() == 'ble' else None)
         else:
             print(f"Unknown operation: {operation}")
             return None

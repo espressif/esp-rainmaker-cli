@@ -72,6 +72,36 @@ esp-rainmaker-cli setparams N7FXSyMjeYFhWcRyDig7t3 \
   --local --pop 2c4d470d
 ```
 
+### Subset get and BLE fragmented set
+
+BLE provisioning (`--local-raw --transport ble`) reads `rmaker_extra.cap` from `proto-ver`:
+
+```bash
+# One JSON body on set_params.
+esp-rainmaker-cli setparams <nodeid> \
+  --data '{"Light": {"Power": true}}' \
+  --local-raw --transport ble --device_name PROV_XXXXXX --pop <pop>
+
+# Protobuf fragments on set_params when --frag-size is given and rmaker_extra.cap
+# includes set_frag. Chunks are at most the given size (200 max).
+esp-rainmaker-cli setparams <nodeid> \
+  --data '{"Light": {"Power": true, "Brightness": 75}}' \
+  --local-raw --transport ble --device_name PROV_XXXXXX --pop <pop> \
+  --frag-size 20
+```
+
+`--frag-size` requires `set_frag` in `rmaker_extra.cap` and cannot be combined with `--auto`. The device reports the maximum JSON size in `RespSetData.MaxLen`.
+
+`getparams --filter` sends `CmdGetData.ParamsFilter` on `get_params` over BLE provisioning. Under `"params"`, use a non-empty list to read named parameters or `true` to read every parameter of a device or service. A filter can select up to 8 devices or services and up to 16 parameter names per entry. Names can use up to 32 UTF-8 bytes and the compact JSON can use up to 384 bytes.
+
+```bash
+esp-rainmaker-cli getparams <nodeid> \
+  --filter '{"params":{"Light":["Power","Brightness"],"Schedule":true}}' \
+  --local-raw --transport ble --device_name PROV_XXXXXX --pop <pop>
+```
+
+Filtered reads require `local_ctrl` in `rmaker_extra.cap` and cannot be combined with `--auto`, `--init` or `--proxy-report`. Firmware that ignores the filter may return all parameters. The CLI preserves the device response and prints a note to stderr when it contains extra parameters.
+
 ## Auto Transport (`--auto`)
 
 The `--auto` flag provides the best of both worlds: it attempts local control first for speed, and automatically falls back to the cloud API if local control is unavailable.

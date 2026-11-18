@@ -24,25 +24,29 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n esp_rmaker_prov_local_ctrl.proto\x12\x16rmaker_prov_local_ctrl\"?\n\nPayloadBuf\x12\x0e\n\x06Offset\x18\x01 \x01(\r\x12\x0f\n\x07Payload\x18\x02 \x01(\x0c\x12\x10\n\x08TotalLen\x18\x03 \x01(\r\"\x88\x01\n\nCmdGetData\x12\x41\n\x08\x44\x61taType\x18\x01 \x01(\x0e\x32/.rmaker_prov_local_ctrl.RMakerLocalCtrlDataType\x12\x0e\n\x06Offset\x18\x02 \x01(\r\x12\x11\n\tTimestamp\x18\x03 \x01(\x03\x12\x14\n\x0cHasTimestamp\x18\x04 \x01(\x08\"}\n\x0bRespGetData\x12=\n\x06Status\x18\x01 \x01(\x0e\x32-.rmaker_prov_local_ctrl.RMakerLocalCtrlStatus\x12/\n\x03\x42uf\x18\x02 \x01(\x0b\x32\".rmaker_prov_local_ctrl.PayloadBuf\"\xd6\x01\n\x16RMakerLocalCtrlPayload\x12;\n\x03msg\x18\x01 \x01(\x0e\x32..rmaker_prov_local_ctrl.RMakerLocalCtrlMsgType\x12\x38\n\ncmdGetData\x18\n \x01(\x0b\x32\".rmaker_prov_local_ctrl.CmdGetDataH\x00\x12:\n\x0brespGetData\x18\x0b \x01(\x0b\x32#.rmaker_prov_local_ctrl.RespGetDataH\x00\x42\t\n\x07payload*N\n\x15RMakerLocalCtrlStatus\x12\x0b\n\x07Success\x10\x00\x12\x08\n\x04\x46\x61il\x10\x01\x12\x10\n\x0cInvalidParam\x10\x02\x12\x0c\n\x08NoMemory\x10\x03*9\n\x17RMakerLocalCtrlDataType\x12\x0e\n\nTypeParams\x10\x00\x12\x0e\n\nTypeConfig\x10\x01*A\n\x16RMakerLocalCtrlMsgType\x12\x12\n\x0eTypeCmdGetData\x10\x00\x12\x13\n\x0fTypeRespGetData\x10\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n esp_rmaker_prov_local_ctrl.proto\x12\x16rmaker_prov_local_ctrl\"?\n\nPayloadBuf\x12\x0e\n\x06Offset\x18\x01 \x01(\r\x12\x0f\n\x07Payload\x18\x02 \x01(\x0c\x12\x10\n\x08TotalLen\x18\x03 \x01(\r\"\x9e\x01\n\nCmdGetData\x12\x41\n\x08\x44\x61taType\x18\x01 \x01(\x0e\x32/.rmaker_prov_local_ctrl.RMakerLocalCtrlDataType\x12\x0e\n\x06Offset\x18\x02 \x01(\r\x12\x11\n\tTimestamp\x18\x03 \x01(\x03\x12\x14\n\x0cHasTimestamp\x18\x04 \x01(\x08\x12\x14\n\x0cParamsFilter\x18\x05 \x01(\x0c\"}\n\x0bRespGetData\x12=\n\x06Status\x18\x01 \x01(\x0e\x32-.rmaker_prov_local_ctrl.RMakerLocalCtrlStatus\x12/\n\x03\x42uf\x18\x02 \x01(\x0b\x32\".rmaker_prov_local_ctrl.PayloadBuf\"=\n\nCmdSetData\x12/\n\x03\x42uf\x18\x01 \x01(\x0b\x32\".rmaker_prov_local_ctrl.PayloadBuf\"n\n\x0bRespSetData\x12=\n\x06Status\x18\x01 \x01(\x0e\x32-.rmaker_prov_local_ctrl.RMakerLocalCtrlStatus\x12\x10\n\x08Received\x18\x02 \x01(\r\x12\x0e\n\x06MaxLen\x18\x03 \x01(\r\"\xcc\x02\n\x16RMakerLocalCtrlPayload\x12;\n\x03msg\x18\x01 \x01(\x0e\x32..rmaker_prov_local_ctrl.RMakerLocalCtrlMsgType\x12\x38\n\ncmdGetData\x18\n \x01(\x0b\x32\".rmaker_prov_local_ctrl.CmdGetDataH\x00\x12:\n\x0brespGetData\x18\x0b \x01(\x0b\x32#.rmaker_prov_local_ctrl.RespGetDataH\x00\x12\x38\n\ncmdSetData\x18\x0c \x01(\x0b\x32\".rmaker_prov_local_ctrl.CmdSetDataH\x00\x12:\n\x0brespSetData\x18\r \x01(\x0b\x32#.rmaker_prov_local_ctrl.RespSetDataH\x00\x42\t\n\x07payload*N\n\x15RMakerLocalCtrlStatus\x12\x0b\n\x07Success\x10\x00\x12\x08\n\x04\x46\x61il\x10\x01\x12\x10\n\x0cInvalidParam\x10\x02\x12\x0c\n\x08NoMemory\x10\x03*9\n\x17RMakerLocalCtrlDataType\x12\x0e\n\nTypeParams\x10\x00\x12\x0e\n\nTypeConfig\x10\x01*j\n\x16RMakerLocalCtrlMsgType\x12\x12\n\x0eTypeCmdGetData\x10\x00\x12\x13\n\x0fTypeRespGetData\x10\x01\x12\x12\n\x0eTypeCmdSetData\x10\x02\x12\x13\n\x0fTypeRespSetData\x10\x03\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'esp_rmaker_prov_local_ctrl_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_RMAKERLOCALCTRLSTATUS']._serialized_start=608
-  _globals['_RMAKERLOCALCTRLSTATUS']._serialized_end=686
-  _globals['_RMAKERLOCALCTRLDATATYPE']._serialized_start=688
-  _globals['_RMAKERLOCALCTRLDATATYPE']._serialized_end=745
-  _globals['_RMAKERLOCALCTRLMSGTYPE']._serialized_start=747
-  _globals['_RMAKERLOCALCTRLMSGTYPE']._serialized_end=812
+  _globals['_RMAKERLOCALCTRLSTATUS']._serialized_start=923
+  _globals['_RMAKERLOCALCTRLSTATUS']._serialized_end=1001
+  _globals['_RMAKERLOCALCTRLDATATYPE']._serialized_start=1003
+  _globals['_RMAKERLOCALCTRLDATATYPE']._serialized_end=1060
+  _globals['_RMAKERLOCALCTRLMSGTYPE']._serialized_start=1062
+  _globals['_RMAKERLOCALCTRLMSGTYPE']._serialized_end=1168
   _globals['_PAYLOADBUF']._serialized_start=60
   _globals['_PAYLOADBUF']._serialized_end=123
   _globals['_CMDGETDATA']._serialized_start=126
-  _globals['_CMDGETDATA']._serialized_end=262
-  _globals['_RESPGETDATA']._serialized_start=264
-  _globals['_RESPGETDATA']._serialized_end=389
-  _globals['_RMAKERLOCALCTRLPAYLOAD']._serialized_start=392
-  _globals['_RMAKERLOCALCTRLPAYLOAD']._serialized_end=606
+  _globals['_CMDGETDATA']._serialized_end=284
+  _globals['_RESPGETDATA']._serialized_start=286
+  _globals['_RESPGETDATA']._serialized_end=411
+  _globals['_CMDSETDATA']._serialized_start=413
+  _globals['_CMDSETDATA']._serialized_end=474
+  _globals['_RESPSETDATA']._serialized_start=476
+  _globals['_RESPSETDATA']._serialized_end=586
+  _globals['_RMAKERLOCALCTRLPAYLOAD']._serialized_start=589
+  _globals['_RMAKERLOCALCTRLPAYLOAD']._serialized_end=921
 # @@protoc_insertion_point(module_scope)

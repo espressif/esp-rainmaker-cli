@@ -370,6 +370,13 @@ def main():
                                  type=str,
                                  help='Device name for BLE transport (e.g., PROV_aaf824). Required when using --transport ble')
 
+    setparams_parser.add_argument('--frag-size',
+                                 type=int,
+                                 default=None,
+                                 dest='frag_size',
+                                 help='Send the JSON through BLE set_params as protobuf fragments (1 to 200 bytes per chunk). '
+                                      'Requires rmaker_extra.cap to include set_frag. '
+                                      'Without this option the JSON is sent in one body to set_params.')
     setparams_parser.add_argument('--auto',
                                  action='store_true',
                                  help='Try local control first, fall back to cloud if local fails')
@@ -410,6 +417,9 @@ def main():
                                  type=str,
                                  default=None,
                                  help='SRP6a username for Security 2 local control. Defaults to the username cached from cloud params, else \'wifiprov\'. --pop is used as the password.')
+    getparams_parser.add_argument('--filter',
+                                 help='Parameter filter for --local-raw --transport ble. '
+                                      'JSON: {"params":{"Light":["Power"],"Schedule":true}}')
     getparams_parser.add_argument('--local-raw',
                                  action='store_true',
                                  help='Use local control via raw endpoints (get_params/set_params) instead of esp_local_ctrl')
