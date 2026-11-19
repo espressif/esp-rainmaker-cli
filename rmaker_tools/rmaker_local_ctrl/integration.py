@@ -386,6 +386,15 @@ async def run_local_control_operation(nodeid, operation, data=None, **kwargs):
         from .raw_params import run_raw_params_operation
         return await run_raw_params_operation(nodeid, operation, data, **kwargs)
 
+    option = None
+    if operation == 'get_params' and kwargs.get('params_filter') is not None:
+        option = '--filter'
+    elif operation == 'set_params' and kwargs.get('frag_size') is not None:
+        option = '--frag-size'
+    if option:
+        return {'status': 'error', 'fatal': True,
+                'message': f'{option} requires --local-raw --transport ble'}
+
     pop = kwargs.get('pop', '')
     transport_type = kwargs.get('transport', 'http')
     sec_ver = kwargs.get('sec_ver', 1)

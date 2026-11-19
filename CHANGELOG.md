@@ -2,8 +2,12 @@
 
 All major changes to ESP RainMaker CLI will be documented in this file.
 
-## [Unreleased]
+## [1.15.0] - 19-Nov-2026
 ### Added
+- BLE provisioning local control options `--filter` and `--frag-size` require firmware built with `esp_rainmaker` 2.2.0 or later.
+- Local control aligned with esp-rainmaker 2.2.0 provisioning endpoints:
+  - `getparams --filter '{"params":{"Light":["Power"],"Schedule":true}}'` sends `CmdGetData.ParamsFilter` over BLE provisioning (`--local-raw --transport ble`). The CLI prints a note to stderr when the device returns extra parameters.
+  - `setparams --local-raw --transport ble --frag-size` sends `CmdSetData` fragments on `set_params` when `rmaker_extra.cap` contains `set_frag`. The device sets the maximum JSON size and reports it in `RespSetData.MaxLen`.
 - `--ble_adapter` option for the `provision` command to select the HCI adapter used for BLE transport (default: `hci0`). Useful with `vhci_bridge` for emulated devices, e.g. `--ble_adapter hci1`. Linux/BlueZ only.
 
 ## [1.14.1] - 05-Jun-2026

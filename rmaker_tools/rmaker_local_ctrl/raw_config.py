@@ -155,13 +155,14 @@ async def establish_session(tp, sec):
         return False
 
 
-def create_get_data_request(data_type, offset, timestamp=None):
+def create_get_data_request(data_type, offset, timestamp=None, params_filter=None):
     """
     Create a protobuf request for get_data endpoint (params or config).
 
     :param data_type: 0 for params, 1 for config
     :param offset: Offset for chunking
     :param timestamp: Optional timestamp for signed response
+    :param params_filter: Optional compact filter JSON for params at offset 0
     """
     if local_ctrl_pb2:
         # Use generated protobuf
@@ -176,8 +177,12 @@ def create_get_data_request(data_type, offset, timestamp=None):
         if timestamp is not None:
             msg.cmdGetData.Timestamp = timestamp
             msg.cmdGetData.HasTimestamp = True
+        if params_filter and data_type == 0 and offset == 0:
+            msg.cmdGetData.ParamsFilter = params_filter.encode('utf-8')
         return msg.SerializeToString()
     else:
+        if params_filter:
+            raise RuntimeError('Generated local control protobuf is required for ParamsFilter')
         # Manual protobuf construction (simplified)
         # This is a fallback - ideally the proto should be generated
         # Build CmdGetData message
@@ -226,7 +231,7 @@ def parse_get_data_response(data):
         try:
             msg = local_ctrl_pb2.RMakerLocalCtrlPayload()
             msg.ParseFromString(data)
-            if msg.msg != local_ctrl_pb2.TypeRespGetData:
+            if msg.msg != local_ctrl_pb2.TypeRespGetData or not msg.HasField('respGetData'):
                 print(f"Unexpected message type: {msg.msg}")
                 return None
             resp = msg.respGetData
@@ -381,7 +386,7 @@ def _parse_data_response_manual(data):
     return (status, offset, payload, total_len)
 
 
-async def get_raw_data(tp, data_type, security_ctx=None, timestamp=None):
+async def get_raw_data(tp, data_type, security_ctx=None, timestamp=None, params_filter=None):
     """
     Get node data (params or config) using raw get_data endpoint with fragmentation support.
 
@@ -389,6 +394,7 @@ async def get_raw_data(tp, data_type, security_ctx=None, timestamp=None):
     :param data_type: 0 for params, 1 for config
     :param security_ctx: Security context for encryption/decryption
     :param timestamp: Optional timestamp for signed response
+    :param params_filter: Optional compact filter JSON for params at offset 0
     :return: Complete data JSON string or None on error
     """
     try:
@@ -402,7 +408,8 @@ async def get_raw_data(tp, data_type, security_ctx=None, timestamp=None):
             request = create_get_data_request(
                 data_type,
                 offset,
-                timestamp if offset == 0 else None  # Only send timestamp on first request
+                timestamp if offset == 0 else None,
+                params_filter if offset == 0 else None,
             )
 
             # Encrypt if security is enabled
@@ -455,6 +462,13 @@ async def get_raw_data(tp, data_type, security_ctx=None, timestamp=None):
                 total_len = resp_total_len
                 data_name = "params" if data_type == 0 else "config"
                 print(f"{data_name.capitalize()} total length: {total_len} bytes")
+
+            if resp_total_len != total_len or offset + len(payload) > total_len:
+                print("Invalid total length in device response")
+                return None
+            if not payload and offset < total_len:
+                print("Device returned an empty fragment before the end of the response")
+                return None
 
             # Append payload
             data_buffer += payload

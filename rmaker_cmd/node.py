@@ -139,6 +139,8 @@ def _build_local_options_with_cache(vars_dict, node_cache=None, session_store=No
         'sec2_username': sec2_username,
         'local_raw': vars_dict.get('local_raw', False),
         'device_name': vars_dict.get('device_name', None),
+        'params_filter': vars_dict.get('filter'),
+        'frag_size': vars_dict.get('frag_size'),
         'node_cache': node_cache,
         'session_store': session_store,
         'explicit_sec_ver': explicit_sec_ver,
@@ -1478,6 +1480,14 @@ def set_params(vars=None):
     :rtype: None
     """
 
+    if vars and vars.get('frag_size') is not None:
+        if int(vars['frag_size']) < 1:
+            print('Error: --frag-size must be at least 1.')
+            return
+        if not vars.get('local_raw') or vars.get('transport') != 'ble' or vars.get('auto'):
+            print('Error: --frag-size requires --local-raw --transport ble and cannot be used with --auto.')
+            return
+
     data = None
     if vars['data']:
         data = json.loads(vars['data'])
@@ -1495,6 +1505,12 @@ def set_params(vars=None):
                 auto_vars = dict(vars)
                 auto_vars['nodeid'] = node_id
                 result = _try_local_operation(auto_vars, 'set_params', data)
+                if isinstance(result, dict) and result.get('fatal'):
+                    print(result.get('message') or 'Local control failed.')
+                    return
+                if isinstance(result, dict) and result.get('status') not in (None, 'success'):
+                    all_succeeded = False
+                    break
                 if result is None or result is False:
                     all_succeeded = False
                     break
@@ -1586,7 +1602,8 @@ def set_params(vars=None):
                     'sec_ver': vars.get('sec_ver') if vars.get('sec_ver') is not None else 0,
                     'sec2_username': vars.get('sec2_username', 'wifiprov') or 'wifiprov',
                     'local_raw': vars.get('local_raw', False),
-                    'device_name': vars.get('device_name', None)
+                    'device_name': vars.get('device_name', None),
+                    'frag_size': vars.get('frag_size'),
                 }
 
                 log.info("Using simplified local control (security level 0)")
@@ -1695,6 +1712,21 @@ def get_params(vars=None):
     :return: None on Success
     :rtype: None
     """
+    if vars and vars.get('filter') is not None:
+        from rmaker_tools.rmaker_local_ctrl.prov_local_ctrl_ext import prepare_params_filter
+        if not vars.get('local_raw') or vars.get('transport') != 'ble' or vars.get('auto'):
+            print('Error: --filter requires --local-raw --transport ble and cannot be used with --auto.')
+            return
+        if vars.get('init') or vars.get('proxy_report'):
+            print('Error: --filter cannot be used with --init or --proxy-report.')
+            return
+        try:
+            vars = dict(vars)
+            vars['filter'] = prepare_params_filter(vars['filter'])
+        except ValueError as exc:
+            print(f'Error: {exc}')
+            return
+
     try:
         params = None
         proxy_report = vars.get('proxy_report', False) if vars else False
@@ -1774,6 +1806,7 @@ def get_params(vars=None):
                         'sec2_username': vars.get('sec2_username', 'wifiprov') or 'wifiprov',
                         'local_raw': vars.get('local_raw', False),
                         'device_name': vars.get('device_name', None),
+                        'params_filter': vars.get('filter'),
                         'timestamp': timestamp if not (proxy_report and vars.get('local_raw', False) and not timestamp_explicitly_provided) else timestamp,
                         'proxy_report': proxy_report
                     }
@@ -1801,6 +1834,7 @@ def get_params(vars=None):
                         'sec2_username': vars.get('sec2_username', 'wifiprov') or 'wifiprov',
                         'local_raw': vars.get('local_raw', False),
                         'device_name': vars.get('device_name', None),
+                        'params_filter': vars.get('filter'),
                         'timestamp': timestamp if not (proxy_report and vars.get('local_raw', False) and not timestamp_explicitly_provided) else timestamp,
                         'proxy_report': proxy_report
                     }
@@ -1836,6 +1870,9 @@ def get_params(vars=None):
     else:
         if params is None:
             log.error('Node status not updated.')
+            return
+        if isinstance(params, dict) and params.get('fatal') is True and params.get('status') == 'error':
+            print(f"Error: {params['message']}")
             return
 
         # If proxy_report is enabled and we got a signed response, POST it to proxy API

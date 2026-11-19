@@ -28,17 +28,35 @@ message CmdGetData {
     int64 Timestamp = 3;
     /* Flag to indicate if timestamp is provided (since 0 is a valid timestamp) */
     bool HasTimestamp = 4;
+    /* Optional filter for TypeParams at offset 0, up to 384 bytes.
+     * Format: {"params":{"Light":["Power","Brightness"],"Schedule":true}}
+     * Use a non-empty list of parameter names or true to select all params
+     * of a device or service.
+     */
+    bytes ParamsFilter = 5;
 }
 
-/* Response with data (params or config) */
 message RespGetData {
     RMakerLocalCtrlStatus Status = 1;
     PayloadBuf Buf = 2;
 }
 
+/* Fragment of a set-params JSON body on endpoint set_params (protobuf when body is not JSON). */
+message CmdSetData {
+    PayloadBuf Buf = 1;
+}
+
+message RespSetData {
+    RMakerLocalCtrlStatus Status = 1;
+    uint32 Received = 2;
+    uint32 MaxLen = 3;
+}
+
 enum RMakerLocalCtrlMsgType {
     TypeCmdGetData = 0;
     TypeRespGetData = 1;
+    TypeCmdSetData = 2;
+    TypeRespSetData = 3;
 }
 
 message RMakerLocalCtrlPayload {
@@ -46,5 +64,7 @@ message RMakerLocalCtrlPayload {
     oneof payload {
         CmdGetData cmdGetData = 10;
         RespGetData respGetData = 11;
+        CmdSetData cmdSetData = 12;
+        RespSetData respSetData = 13;
     }
 }
