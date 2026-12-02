@@ -171,26 +171,15 @@ def is_video_display_available():
     :return: True if display is available, False otherwise
     :rtype: bool
     """
-    # Check DISPLAY environment variable (Linux/macOS)
-    if sys.platform != 'win32':
-        display = os.environ.get('DISPLAY')
-        if not display:
-            return False
+    # Only Linux needs an X11 DISPLAY for a GUI window. macOS (Cocoa) and
+    # Windows use native windowing, where DISPLAY is never set, so checking
+    # it there would wrongly disable the video window.
+    if sys.platform.startswith('linux') and not os.environ.get('DISPLAY'):
+        return False
 
-    # Check if OpenCV can create a window
-    # On macOS, cv2 operations can hang, so be conservative
-    if CV2_AVAILABLE:
-        try:
-            # Try to create a test window
-            # Note: On macOS, this might hang if X11/display server isn't properly configured
-            test_img = np.zeros((100, 100, 3), dtype=np.uint8)
-            cv2.namedWindow('test', cv2.WINDOW_NORMAL)
-            cv2.destroyWindow('test')
-            return True
-        except Exception:
-            return False
-
-    return False
+    # Same default as the cloud streaming path: show video when OpenCV is
+    # available. (Probing with cv2.namedWindow can hang on macOS, so avoid it.)
+    return CV2_AVAILABLE
 
 
 class KVSViewerTrack(VideoStreamTrack):
