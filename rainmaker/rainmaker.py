@@ -1289,6 +1289,14 @@ def main():
     stream_parser.add_argument('--stats-only',
                                action='store_true',
                                help='Show statistics only, no video display')
+    stream_parser.add_argument('--local',
+                               action='store_true',
+                               help='Use local signaling over LAN (instead of KVS cloud)')
+    stream_parser.add_argument('--auto',
+                               action='store_true',
+                               help='Try local signaling first, fall back to cloud')
+    stream_parser.add_argument('--pop',
+                               help='Proof of Possession for local control (auto-fetched if omitted)')
     add_profile_argument(stream_parser)
     stream_parser.set_defaults(func=stream_video)
 
