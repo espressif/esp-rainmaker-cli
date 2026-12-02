@@ -44,9 +44,14 @@ esp-rainmaker-cli stream <nodeid> [options]
 | `--local` | Use local signaling over LAN instead of KVS cloud |
 | `--auto` | Try local signaling first, fall back to cloud on failure |
 | `--pop` `<string>` | Proof of Possession for local control (auto-fetched from cloud if omitted) |
+| `--host` `<ip or hostname>` | Device address for local signaling (default: `<node_id>.local`). Use it when mDNS cannot resolve the device, e.g. from another subnet |
+| `--port` `<port>` | Local control port (default: the cached port, else 8080). The RainMaker split camera uses 62080 |
+| `--sec_ver` `<0\|1\|2>` | Local control security version (default: from the device version endpoint, else the node's `local_control_type`, else 1) |
+| `--sec2_username` `<name>` | SRP6a username for Security 2 (default: the node's `local_control_username`, else `wifiprov`). `--pop` is the password |
+| `--ep_prefix` `<prefix>` | Local control endpoint prefix: `rmaker_local_ctrl` (RainMaker Neo) or `esp_local_ctrl` (RainMaker classic). Default: detected from the version endpoint |
 | `--profile` `<name>` | Use a specific CLI profile |
 
-The local control option `--pop` needs `--local` or `--auto`. The command stops with an error otherwise.
+The local control options (`--pop`, `--host`, `--port`, `--sec_ver`, `--sec2_username` and `--ep_prefix`) need `--local` or `--auto`. The command stops with an error otherwise.
 
 ## Examples
 
@@ -108,6 +113,14 @@ Tries local signaling first. It falls back to KVS cloud signaling if local signa
 esp-rainmaker-cli stream ABC123node --local --pop abcd1234
 ```
 
+### Local with a RainMaker Neo camera
+
+```bash
+esp-rainmaker-cli stream <node_id> --local --host 192.168.1.50 --port 8080 --pop <pop>
+```
+
+Neo cameras use Security 2 on the `rmaker_local_ctrl/*` endpoints. The CLI detects both from the device. The PoP is the node's `local_control_pop` param. To skip detection, add `--sec_ver 2 --ep_prefix rmaker_local_ctrl`.
+
 ## How It Works
 
 ### Cloud mode (default)
@@ -121,12 +134,17 @@ esp-rainmaker-cli stream ABC123node --local --pop abcd1234
 
 ### Local mode (`--local`)
 
-1. The CLI discovers the device via mDNS (`<nodeid>.local`) and establishes a Security1 session using the PoP.
-2. A WebRTC offer is sent to the device's `webrtc_signal` local control endpoint using protobuf encoding.
-3. The CLI polls the device for the SDP answer and ICE candidates.
-4. Once the peer connection is established, the video track is rendered the same way as cloud mode.
+1. The CLI discovers the device via mDNS (`<nodeid>.local`), or uses `--host`.
+2. It reads the device's version endpoint. It tries `rmaker_local_ctrl/version` (RainMaker Neo), then `esp_local_ctrl/version` (RainMaker classic). The answering prefix selects the session endpoint.
+3. It picks the security version. The order is `--sec_ver`, then the device's `sec_ver`, then the node's `local_control_type`, then Security 1.
+4. It establishes the session using the PoP:
+   - Security 1: the PoP is the proof of possession.
+   - Security 2 (SRP6a): the PoP is the password and the username defaults to `wifiprov`. `sec_patch_ver` comes from the version endpoint.
+5. A WebRTC offer is sent to the device's `webrtc_signal` local control endpoint using protobuf encoding.
+6. The CLI polls the device for the SDP answer and ICE candidates.
+7. Once the peer connection is established, the video track is rendered the same way as cloud mode.
 
-Session credentials are cached locally so subsequent connections skip the mDNS discovery and Security1 handshake.
+For RainMaker classic devices, session credentials are cached locally. Later connections then skip the mDNS discovery and the security handshake. RainMaker Neo sessions are not cached.
 
 ## Troubleshooting
 
@@ -150,6 +168,11 @@ The device does not advertise a KVS channel in its parameters. Ensure the firmwa
 - Ensure the device and CLI are on the same LAN/subnet.
 - Verify mDNS is working: `ping <nodeid>.local`
 - If PoP auto-fetch fails, pass it explicitly with `--pop`.
+
+### Local mode: "Failed to establish a Security2 local control session"
+
+- Check the PoP. For Security 2 it is the SRP6a password.
+- Check `--sec2_username` if the device uses a username other than `wifiprov`.
 
 ### Debug logging
 

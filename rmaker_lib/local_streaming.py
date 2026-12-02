@@ -33,8 +33,8 @@ except ImportError:
     CV2_AVAILABLE = False
 
 
-def _fetch_pop_from_cloud(node_id, session):
-    """Fetch the local control PoP from cloud node params."""
+def _fetch_local_control_info_from_cloud(node_id, session):
+    """Fetch the local control info (pop, sec_ver, username) from cloud node params."""
     try:
         from rmaker_lib import node as node_mod
         from rmaker_lib.node_cache import extract_local_control_info
@@ -44,70 +44,186 @@ def _fetch_pop_from_cloud(node_id, session):
             lc_info = extract_local_control_info(params)
             if lc_info and 'pop' in lc_info:
                 log.info("Fetched local control PoP from cloud")
-                return lc_info['pop']
+                return lc_info
         log.warning("No local control PoP found in node params")
     except Exception as e:
         log.warning(f"Failed to fetch PoP from cloud: {e}")
     return None
 
 
+# Local control endpoint prefixes. Each has a "<prefix>/session" and a
+# "<prefix>/version" endpoint.
+EP_PREFIX_NEO = 'rmaker_local_ctrl'      # RainMaker Neo
+EP_PREFIX_CLASSIC = 'esp_local_ctrl'     # RainMaker classic (esp_local_ctrl)
+EP_PREFIXES = (EP_PREFIX_NEO, EP_PREFIX_CLASSIC)
+DEFAULT_SEC2_USERNAME = 'wifiprov'
+
+
+def parse_version_response(prefix, response):
+    """Parse a local control version endpoint response.
+
+    Neo returns {"rmaker_local_ctrl": {"sec_ver": 2, "sec_patch_ver": 1, ...}}.
+    Classic returns {"local_ctrl": {...}} or a plain version string.
+
+    :return: dict with the keys found among 'sec_ver' and 'sec_patch_ver'
+    """
+    if isinstance(response, bytes):
+        response = response.decode('utf-8', errors='replace')
+    try:
+        info = json.loads(response)
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(info, dict):
+        return {}
+    body = None
+    for key in (prefix, 'local_ctrl', EP_PREFIX_NEO, EP_PREFIX_CLASSIC):
+        if isinstance(info.get(key), dict):
+            body = info[key]
+            break
+    if body is None:
+        return {}
+    result = {}
+    for key in ('sec_ver', 'sec_patch_ver'):
+        try:
+            if key in body:
+                result[key] = int(body[key])
+        except (TypeError, ValueError):
+            pass
+    return result
+
+
+def resolve_security(explicit_sec_ver, device_info, hint_sec_ver):
+    """Pick the security version.
+
+    Order: explicit --sec_ver, then the device version endpoint, then the
+    cloud local_control_type, then Security 1.
+    """
+    if explicit_sec_ver is not None:
+        return explicit_sec_ver
+    if device_info.get('sec_ver') is not None:
+        return device_info['sec_ver']
+    if hint_sec_ver is not None:
+        return hint_sec_ver
+    return 1
+
+
 class LocalSignalingTransport:
     """Handles WebRTC signaling via local control HTTP endpoint."""
 
-    def __init__(self, node_id: str, pop: str = None, port: int = 8080, sec_ver: int = 1):
+    def __init__(self, node_id: str, pop: str = None, port: int = 8080, sec_ver: Optional[int] = None,
+                 host: Optional[str] = None, username: Optional[str] = None,
+                 ep_prefix: Optional[str] = None, hint_sec_ver: Optional[int] = None):
+        """
+        :param sec_ver: Security version (0/1/2). None picks it from the device
+                        version endpoint, else hint_sec_ver, else 1.
+        :param username: SRP6a username for Security 2 (default 'wifiprov').
+        :param ep_prefix: 'rmaker_local_ctrl' (Neo) or 'esp_local_ctrl' (classic).
+                          None detects it from the version endpoint.
+        :param hint_sec_ver: Security version from the node's cloud
+                             local_control_type, used when the device does not report one.
+        """
         self.node_id = node_id
+        self.host = host
         self.pop = pop
         self.port = port
         self.sec_ver = sec_ver
+        self.hint_sec_ver = hint_sec_ver
+        self.username = username or DEFAULT_SEC2_USERNAME
+        self.ep_prefix = ep_prefix
         self._tp = None
         self._sec_ctx = None
         self._session_store = None
         self._session_store_resolved = False
 
-    async def establish_session(self):
-        """Establish Security1 session with the device via local control.
+    def _probe_version(self, tp):
+        """Find the endpoint prefix and the device's security info.
 
-        Tries to resume a cached session first (shared_key, nonce, resolved IP).
-        Falls back to fresh mDNS discovery + Security1 handshake.
+        Tries the version endpoint of each candidate prefix. Returns
+        (prefix, info). prefix is None if no version endpoint answered.
+        """
+        candidates = (self.ep_prefix,) if self.ep_prefix else EP_PREFIXES
+        for prefix in candidates:
+            try:
+                # protocomm_httpd rejects empty POST bodies. The handler ignores the body.
+                response = tp.send_data(f'{prefix}/version', '---')
+            except Exception as e:
+                log.debug(f"Version probe on {prefix}/version failed: {e}")
+                continue
+            info = parse_version_response(prefix, response)
+            log.info(f"Local control version endpoint {prefix}/version: {info or response!r}")
+            return prefix, info
+        return None, {}
+
+    async def establish_session(self):
+        """Establish a local control security session with the device.
+
+        Tries to resume a cached session first (classic devices only).
+        Otherwise it connects, reads the version endpoint and runs the
+        Security 0/1/2 handshake.
         """
         from rmaker_tools.rmaker_local_ctrl.esp_rainmaker_ctrl import (
             get_security, get_transport, establish_session
         )
         from rmaker_tools.rmaker_local_ctrl.integration import (
-            _try_resume_session, _save_session_state, _probe_session
+            _try_resume_session, _save_session_state
         )
 
-        # Try session resume from cache (skips mDNS + handshake)
+        # Session resume probes esp_local_ctrl/control, which Neo does not have.
         session_store = self._get_session_store()
-        if session_store:
+        if session_store and self.ep_prefix != EP_PREFIX_NEO:
             tp, sec = await _try_resume_session(
-                self.node_id, self.pop or '', 'http', session_store
+                self.node_id, self.pop or '', 'http', session_store, self.username
             )
             if tp and sec:
                 self._tp = tp
                 self._sec_ctx = sec
+                self.ep_prefix = self.ep_prefix or EP_PREFIX_CLASSIC
                 log.info("Resumed cached local control session")
                 return
 
         # Fresh session establishment
-        hostname = f"{self.node_id}.local:{self.port}"
+        hostname = f"{self.host or self.node_id + '.local'}:{self.port}"
         log.info(f"Discovering device {hostname}...")
         self._tp = await get_transport('http', hostname, timeout=10)
         if not self._tp:
             raise ConnectionError(f"Could not connect to {hostname}")
 
+        prefix, device_info = self._probe_version(self._tp)
+        if prefix is None:
+            prefix = self.ep_prefix or EP_PREFIX_CLASSIC
+            log.info(f"No version endpoint answered, using {prefix}")
+        self.ep_prefix = prefix
+
+        sec_ver = resolve_security(self.sec_ver, device_info, self.hint_sec_ver)
+        if (self.sec_ver is not None and device_info.get('sec_ver') is not None
+                and self.sec_ver != device_info['sec_ver']):
+            log.warning(f"--sec_ver {self.sec_ver} differs from the device's sec_ver "
+                        f"{device_info['sec_ver']}")
+        self.sec_ver = sec_ver
+        sec_patch_ver = device_info.get('sec_patch_ver', 0)
+
         pop = self.pop or ''
-        self._sec_ctx = get_security(self.sec_ver, None, None, None, pop=pop)
-        log.info(f"Establishing Security1 session (pop={'***' if pop else 'empty'})...")
-        result = await establish_session(self._tp, self._sec_ctx)
+        if sec_ver == 2 and not pop:
+            raise ValueError("Security 2 needs the PoP as the SRP6a password. Pass --pop.")
+        self._sec_ctx = get_security(sec_ver, sec_patch_ver, self.username, pop, pop=pop)
+        if self._sec_ctx is None:
+            raise ValueError(f"Unsupported security version {sec_ver}")
+        if sec_ver == 2:
+            log.info(f"Establishing Security2 session on {prefix}/session "
+                     f"(username={self.username}, sec_patch_ver={sec_patch_ver})...")
+        else:
+            log.info(f"Establishing Security{sec_ver} session on {prefix}/session "
+                     f"(pop={'***' if pop else 'empty'})...")
+        result = await establish_session(self._tp, self._sec_ctx, f'{prefix}/session')
         if not result:
-            raise ConnectionError(f"Failed to establish local control session with {self.node_id}")
+            raise ConnectionError(f"Failed to establish a Security{sec_ver} local control session "
+                                  f"with {self.node_id}. Check the PoP and --sec_ver.")
         log.info("Local control session established")
 
-        # Save session for future resume
-        if session_store:
+        # Save the session for a future resume. Resume works for classic only.
+        if session_store and prefix == EP_PREFIX_CLASSIC:
             _save_session_state(self.node_id, self._tp, self._sec_ctx,
-                                'http', self.sec_ver, pop, session_store)
+                                'http', sec_ver, pop, session_store)
 
     def _get_session_store(self):
         """Get SessionStore instance if caching is enabled (cached after first call)."""
@@ -273,7 +389,12 @@ async def start_local_streaming(node_id: str,
                                  save_path: Optional[str] = None,
                                  duration: Optional[int] = None,
                                  stats_only: bool = False,
-                                 port: int = 8080):
+                                 port: int = 8080,
+                                 host: Optional[str] = None,
+                                 sec_ver: Optional[int] = None,
+                                 username: Optional[str] = None,
+                                 ep_prefix: Optional[str] = None,
+                                 hint_sec_ver: Optional[int] = None):
     """
     Stream video from a camera device using local signaling.
 
@@ -292,7 +413,9 @@ async def start_local_streaming(node_id: str,
     stats = VideoStatistics()
 
     # 1. Establish local control session
-    transport = LocalSignalingTransport(node_id, pop=pop, port=port)
+    transport = LocalSignalingTransport(node_id, pop=pop, port=port, host=host,
+                                        sec_ver=sec_ver, username=username,
+                                        ep_prefix=ep_prefix, hint_sec_ver=hint_sec_ver)
     await transport.establish_session()
 
     # Close the peer connection and the transport on every exit.
