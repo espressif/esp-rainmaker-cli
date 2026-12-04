@@ -100,11 +100,28 @@ class Transport_HTTP(Transport):
             for hdr_key, hdr_val in response.getheaders():
                 if hdr_key == 'Set-Cookie':
                     self.headers['Cookie'] = hdr_val
+            # Always drain the body, including on error responses. http.client
+            # keeps the connection alive, so an unread body leaves the socket
+            # holding bytes that the *next* request then mis-parses as its own
+            # response - the request after a single non-200 fails for reasons
+            # that have nothing to do with it.
+            body = response.read()
             if response.status == 200:
-                return response.read().decode('latin-1')
+                return body.decode('latin-1')
         except Exception as err:
+            # A failed exchange can leave the keep-alive connection in an
+            # indeterminate state; drop it so the caller reconnects cleanly
+            # instead of reusing a poisoned socket.
+            self._close_quietly()
             raise RuntimeError('Connection Failure : ' + str(err))
+        self._close_quietly()
         raise RuntimeError('Server responded with error code ' + str(response.status))
+
+    def _close_quietly(self):
+        try:
+            self.conn.close()
+        except Exception:
+            pass
 
     def send_data(self, ep_name, data):
         return self._send_post_request('/' + ep_name, data)

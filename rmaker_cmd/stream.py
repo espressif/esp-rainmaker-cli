@@ -132,9 +132,106 @@ def _stream_via_kvs(vars, node_id, save_path, duration, stats_only, region_overr
             print(f"Warning: Video file was not saved. No frames were received or recording failed.")
 
 
+def _cached_local_control_info(vars, node_id):
+    """Return the cached local control info (pop, sec_ver, username) for node_id, if any."""
+    try:
+        from rmaker_cmd.node import _get_cache_objects
+        node_cache, _ = _get_cache_objects(vars or {})
+        if node_cache:
+            return node_cache.get_local_control_info(node_id) or {}
+    except Exception as e:
+        log.debug(f"Local control info cache lookup failed: {e}")
+    return {}
+
+
+def _stream_via_local(vars, node_id, save_path, duration, stats_only, pop=None, port=None, host=None,
+                      sec_ver=None, username=None, ep_prefix=None):
+    """Stream video using local signaling over local control."""
+    from rmaker_lib.local_streaming import start_local_streaming
+
+    # Security hints from the node's cloud params (local_control_type and
+    # local_control_username). The device version endpoint takes precedence
+    # over hint_sec_ver. Explicit sec_ver and username take precedence over both.
+    lc_info = _cached_local_control_info(vars, node_id)
+    hint_sec_ver = lc_info.get('sec_ver')
+    hint_username = lc_info.get('username')
+
+    # Resolve PoP using cache hierarchy: capability cache → local_control_info cache → cloud API
+    if not pop:
+        try:
+            from rmaker_cmd.node import _get_cache_objects, _build_local_options_with_cache
+            node_cache, session_store = _get_cache_objects(vars or {})
+            local_opts = _build_local_options_with_cache(
+                {**(vars or {}), 'nodeid': node_id},
+                node_cache=node_cache, session_store=session_store
+            )
+            if local_opts:
+                pop = local_opts.get('pop', '')
+                if port is None:
+                    port = local_opts.get('port')
+                if pop:
+                    log.info(f"Resolved PoP for {node_id} (cache or cloud)")
+            # The lookup above may have filled the cache from cloud params.
+            lc_info = _cached_local_control_info(vars, node_id)
+            hint_sec_ver = lc_info.get('sec_ver', hint_sec_ver)
+            hint_username = lc_info.get('username', hint_username)
+        except Exception as e:
+            log.debug(f"Cache-based PoP resolution failed: {e}")
+
+    # Fallback: fetch PoP directly from cloud if still missing
+    if not pop:
+        try:
+            from rmaker_lib.local_streaming import _fetch_local_control_info_from_cloud
+            s = get_session_with_profile(vars or {})
+            cloud_info = _fetch_local_control_info_from_cloud(node_id, s) or {}
+            pop = cloud_info.get('pop')
+            hint_sec_ver = cloud_info.get('sec_ver', hint_sec_ver)
+            hint_username = cloud_info.get('username', hint_username)
+        except Exception as e:
+            log.warning(f"Could not auto-fetch PoP: {e}")
+
+    print(f"\nStarting video stream from node {node_id} (local signaling)...")
+    if save_path:
+        print(f"Saving video to: {save_path}")
+    if stats_only:
+        print("Statistics mode enabled")
+    print()
+
+    show_video_param = False if stats_only else None
+
+    asyncio.run(start_local_streaming(
+        node_id=node_id,
+        pop=pop,
+        show_video=show_video_param,
+        save_path=save_path,
+        duration=duration,
+        stats_only=stats_only,
+        port=port or 8080,
+        host=host,
+        sec_ver=sec_ver,
+        username=username or hint_username,
+        ep_prefix=ep_prefix,
+        hint_sec_ver=hint_sec_ver,
+    ))
+
+    # Post-stream summary for saved video
+    if save_path:
+        import os
+        if os.path.isfile(save_path) and os.path.getsize(save_path) > 0:
+            size_mb = os.path.getsize(save_path) / (1024 * 1024)
+            print(f"Video saved: {save_path} ({size_mb:.1f} MB)")
+        else:
+            print(f"Warning: Video file was not saved. No frames were received or recording failed.")
+
+
 def stream_video(vars=None):
     """
-    Stream video from a camera device using WebRTC via KVS cloud signaling.
+    Stream video from a camera device using WebRTC.
+
+    Supports two signaling modes:
+    - Cloud (default): Uses KVS signaling via AWS
+    - Local (--local): Uses local control HTTP for signaling on LAN
+    - Auto (--auto): Tries local first, falls back to cloud
 
     :param vars: Parameters dict from argparse
     :type vars: dict | None
@@ -149,6 +246,19 @@ def stream_video(vars=None):
     region_override = vars.get('region')
     duration = vars.get('duration')
     stats_only = vars.get('stats_only', False)
+    use_local = vars.get('local', False)
+    use_auto = vars.get('auto', False)
+    pop = vars.get('pop')
+
+    # Local control options only apply to local signaling
+    if not (use_local or use_auto):
+        local_only = [opt for opt, key in (('--pop', 'pop'), ('--port', 'port'), ('--host', 'host'),
+                                           ('--sec_ver', 'sec_ver'), ('--sec2_username', 'sec2_username'),
+                                           ('--ep_prefix', 'ep_prefix'))
+                      if vars.get(key) is not None]
+        if local_only:
+            print(f"Error: {', '.join(local_only)} requires --local or --auto.")
+            return
 
     # Validate duration
     if duration is not None:
@@ -174,7 +284,22 @@ def stream_video(vars=None):
             return
 
     try:
+        if use_local or use_auto:
+            try:
+                _stream_via_local(vars, node_id, save_path, duration, stats_only, pop=pop,
+                                  port=vars.get('port'), host=vars.get('host'),
+                                  sec_ver=vars.get('sec_ver'),
+                                  username=vars.get('sec2_username'),
+                                  ep_prefix=vars.get('ep_prefix'))
+                return
+            except Exception as e:
+                if use_auto:
+                    print(f"Local streaming failed ({e}), falling back to cloud signaling...")
+                else:
+                    raise
+
         _stream_via_kvs(vars, node_id, save_path, duration, stats_only, region_override)
+
     except KeyboardInterrupt:
         print("\nStream interrupted by user")
     except ImportError as e:

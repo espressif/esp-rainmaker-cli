@@ -124,7 +124,7 @@ The CLI supports the following main commands:
 
 ### Video Streaming
 
-* `stream <nodeid>` - Stream video from a camera device via WebRTC (KVS signaling)
+* `stream <nodeid>` - Stream video from a camera device via WebRTC (KVS cloud or local signaling)
 
 ### Other Operations
 

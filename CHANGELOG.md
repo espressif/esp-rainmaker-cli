@@ -2,6 +2,26 @@
 
 All major changes to ESP RainMaker CLI will be documented in this file.
 
+## [1.16.0] - 02-Dec-2026
+### Added
+- Local WebRTC signaling for the `stream` command. The CLI signals directly with the device over the LAN through ESP Local Control, with no cloud dependency:
+  - `--local`: use local signaling. The node must expose the `webrtc_signal` endpoint.
+  - `--auto`: try local signaling first and fall back to KVS cloud signaling. The fallback also covers a WebRTC connection that fails or times out, and a stream with no video.
+  - `--pop`: the Proof of Possession. It is fetched from the cloud when omitted.
+  - Protobuf-based signaling protocol (`rmaker_webrtc_signal.proto`) exchanged over a Security 1 or Security 2 local control session.
+  - `--host`: device IP or hostname, for a device that mDNS cannot resolve (default: `<node_id>.local`).
+  - `--port`: local control port (default: the cached port, else 8080). The RainMaker split camera uses 62080.
+  - Security 2 (SRP6a) and RainMaker Neo cameras. The CLI reads the version endpoint (`rmaker_local_ctrl/version` for Neo, `esp_local_ctrl/version` for classic). It then picks the session endpoint and the security version.
+  - `--sec_ver`: security version override (0, 1 or 2). Default: the device's `sec_ver`, else the node's `local_control_type`, else 1.
+  - `--sec2_username`: SRP6a username. Default: the node's `local_control_username`, else `wifiprov`. `--pop` is the password.
+  - `--ep_prefix`: `rmaker_local_ctrl` (Neo) or `esp_local_ctrl` (classic), to skip endpoint detection.
+  - The local control options need `--local` or `--auto`. The command stops with an error otherwise.
+
+### Fixed
+- HTTP local control transport (`Transport_HTTP`): the CLI reads the response body on error responses too, and closes the connection on any failure. A stale body could break the next request on a reused connection. This affects provisioning and `getparams`/`setparams` over HTTP, not only `stream`.
+- `stream --output`: the saved video length matches the capture time. WebRTC delivers a variable frame rate, and the writer used a fixed 30 fps. This also fixes the cloud (KVS) save path. `--duration` and the stats `Elapsed` counter start at the first frame.
+- `stream`: the video window opens on macOS. The display check required an X11 `DISPLAY` on macOS too.
+
 ## [1.15.0] - 19-Nov-2026
 ### Added
 - BLE provisioning local control options `--filter` and `--frag-size` require firmware built with `esp_rainmaker` 2.2.0 or later.

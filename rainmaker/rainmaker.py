@@ -1289,6 +1289,36 @@ def main():
     stream_parser.add_argument('--stats-only',
                                action='store_true',
                                help='Show statistics only, no video display')
+    stream_parser.add_argument('--local',
+                               action='store_true',
+                               help='Use local signaling over LAN (instead of KVS cloud)')
+    stream_parser.add_argument('--auto',
+                               action='store_true',
+                               help='Try local signaling first, fall back to cloud')
+    stream_parser.add_argument('--pop',
+                               help='Proof of Possession for local control (auto-fetched if omitted)')
+    stream_parser.add_argument('--port',
+                               type=int,
+                               help='Local control port (default: the cached port, else 8080)')
+    stream_parser.add_argument('--host',
+                               help='Device IP or hostname for local signaling (default: <node_id>.local)')
+    stream_parser.add_argument('--sec_ver',
+                               dest='sec_ver',
+                               type=int,
+                               choices=[0, 1, 2],
+                               help='Local control security version (default: from the device version endpoint, '
+                                    'else the node\'s local_control_type, else 1)')
+    stream_parser.add_argument('--sec2_username',
+                               dest='sec2_username',
+                               metavar='<username>',
+                               help='SRP6a username for Security 2 (default: the node\'s local_control_username, '
+                                    'else \'wifiprov\'). --pop is the password.')
+    stream_parser.add_argument('--ep_prefix',
+                               dest='ep_prefix',
+                               choices=['rmaker_local_ctrl', 'esp_local_ctrl'],
+                               help='Local control session/version endpoint prefix: rmaker_local_ctrl '
+                                    '(RainMaker Neo) or esp_local_ctrl (RainMaker classic). '
+                                    'Default: detected from the version endpoint')
     add_profile_argument(stream_parser)
     stream_parser.set_defaults(func=stream_video)
 

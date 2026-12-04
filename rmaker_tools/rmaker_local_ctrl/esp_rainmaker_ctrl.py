@@ -84,14 +84,19 @@ async def get_transport(sel_transport, service_name, timeout=60, resolve_timeout
         on_except(e)
         return None
 
-async def establish_session(tp, sec):
+async def establish_session(tp, sec, session_ep='esp_local_ctrl/session'):
+    """Run the protocomm security handshake on session_ep.
+
+    RainMaker classic uses 'esp_local_ctrl/session'. RainMaker Neo uses
+    'rmaker_local_ctrl/session'.
+    """
     try:
         response = None
         while True:
             request = sec.security_session(response)
             if request is None:
                 break
-            response = tp.send_data('esp_local_ctrl/session', request)
+            response = tp.send_data(session_ep, request)
             if response is None:
                 return False
         return True
