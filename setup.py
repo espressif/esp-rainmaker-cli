@@ -80,6 +80,13 @@ setup(
     python_requires = ">=3.9",
     setup_requires = (["wheel"] if "bdist_wheel" in sys.argv else []),
     install_requires = get_install_requires(),
+    extras_require = {
+        'stream': [
+            'aiortc>=1.6.0',
+            'opencv-python>=4.8.0',
+            'numpy>=1.24.0',
+        ],
+    },
     include_package_data = True,
     packages = find_packages(),
     package_data = {
