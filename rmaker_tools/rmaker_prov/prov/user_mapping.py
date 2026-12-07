@@ -36,31 +36,10 @@ except ImportError:
             return ''.join('{:02x}'.format(ord(c)) for c in string)
     utils = UtilsModule()
 
-# Import proto module and custom_cloud_config_pb2 directly
-try:
-    import proto
-    # If proto doesn't have custom_cloud_config_pb2, load it directly
-    if not hasattr(proto, 'custom_cloud_config_pb2'):
-        import importlib.util
-        custom_config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'custom_cloud_config_pb2.py')
-        spec = importlib.util.spec_from_file_location("custom_cloud_config_pb2", custom_config_path)
-        custom_cloud_config_pb2 = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(custom_cloud_config_pb2)
-        # Add it to the proto module
-        proto.custom_cloud_config_pb2 = custom_cloud_config_pb2
-except ImportError:
-    # Fallback: create a minimal proto-like object
-    class ProtoModule:
-        pass
-    proto = ProtoModule()
-    
-    # Load custom_cloud_config_pb2 directly
-    import importlib.util
-    custom_config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'custom_cloud_config_pb2.py')
-    spec = importlib.util.spec_from_file_location("custom_cloud_config_pb2", custom_config_path)
-    custom_cloud_config_pb2 = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(custom_cloud_config_pb2)
-    proto.custom_cloud_config_pb2 = custom_cloud_config_pb2
+# The messages. By its full name, because this module is also loaded by its
+# file path (esp_rainmaker_prov.py) and as "prov.user_mapping"
+# (rmaker_local_ctrl/esp_prov.py), where a relative import has no package.
+from rmaker_tools.rmaker_prov import proto
 
 
 def print_verbose(security_ctx, data):

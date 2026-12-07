@@ -4,7 +4,10 @@
 
 # APIs for interpreting and creating protobuf packets for `custom-config` protocomm endpoint
 
-from utils import str_to_bytes
+try:
+    from ...common.utils.convenience import str_to_bytes
+except ImportError:  # pragma: no cover - pip package fallback
+    from rmaker_tools.common.utils.convenience import str_to_bytes
 
 
 def print_verbose(security_ctx, data):

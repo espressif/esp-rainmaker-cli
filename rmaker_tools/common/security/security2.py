@@ -5,33 +5,13 @@
 import base64
 import hashlib
 import struct
-import sys
-import os
 from typing import Any
 from typing import Type
 
-# Import proto - it should be available from the parent module (rmaker_local_ctrl or rmaker_prov)
-try:
-    import proto
-except ImportError:
-    # Try to find proto in parent modules
-    current_file = os.path.abspath(__file__)
-    # Go up to rmaker_tools
-    rmaker_tools_dir = os.path.dirname(os.path.dirname(os.path.dirname(current_file)))
-    for parent in ['rmaker_prov', 'rmaker_local_ctrl']:
-        parent_dir = os.path.join(rmaker_tools_dir, parent)
-        proto_path = os.path.join(parent_dir, 'proto')
-        if os.path.exists(proto_path):
-            # Add parent directory to path so proto can be imported as a module
-            if parent_dir not in sys.path:
-                sys.path.insert(0, parent_dir)
-            try:
-                import proto
-                break
-            except ImportError:
-                continue
-    else:
-        raise ImportError("Could not find proto module")
+# The protocomm messages, imported as part of this package. A top-level
+# module named "proto" is not looked for, and sys.path is left alone.
+from ...rmaker_prov.protocomm import python as proto
+from ...rmaker_prov.protocomm.python import sec2_pb2, session_pb2  # noqa: F401
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from ..utils.convenience import long_to_bytes, str_to_bytes

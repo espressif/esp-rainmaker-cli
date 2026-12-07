@@ -2,6 +2,12 @@
 
 All major changes to ESP RainMaker CLI will be documented in this file.
 
+## [1.16.1] - 04-Dec-2026
+### Bugfixes
+- `rmaker_tools.common.security` and the Wi-Fi provisioning helpers in `rmaker_tools.common.prov` were failing when another top-level module named `proto` was installed.
+- The generated protobuf modules are imported as part of the `rmaker_tools` package. They are no longer loaded by file path under top-level names such as `proto`, `constants_pb2` or `session_pb2`, and each one is loaded once. `tools/gen_protos.sh` regenerates them and rewrites those imports.
+- Local control uses the protocomm modules in `rmaker_tools/rmaker_prov/protocomm/python/`. Its own copies (`constants_pb2`, `sec0_pb2`, `sec1_pb2`, `sec2_pb2` and `session_pb2` in `rmaker_tools/rmaker_local_ctrl/`) are removed.
+
 ## [1.16.0] - 02-Dec-2026
 ### Added
 - Local WebRTC signaling for the `stream` command. The CLI signals directly with the device over the LAN through ESP Local Control, with no cloud dependency:

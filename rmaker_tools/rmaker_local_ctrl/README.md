@@ -115,3 +115,13 @@ bash install.sh --enable-pytest
 ```
 
 **Note:** For troubleshooting errors with BLE transport, please refer this [link](https://bleak.readthedocs.io/en/latest/troubleshooting.html).
+
+## Protobuf Sources
+
+Regenerate the `*_pb2.py` modules for `esp_local_ctrl.proto`, `esp_rmaker_prov_local_ctrl.proto`, and `rmaker_webrtc_signal.proto` from the repository root with:
+
+```shell
+tools/gen_protos.sh
+```
+
+The script runs `protoc` and rewrites `esp_local_ctrl_pb2.py` to import `constants_pb2` from `rmaker_tools.rmaker_prov.protocomm.python` (do not commit the top-level `import constants_pb2` line from a plain `protoc` run). The protocomm security messages live in `rmaker_tools/rmaker_prov/protocomm/`.

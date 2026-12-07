@@ -183,14 +183,7 @@ async def sign_via_ch_resp(tp, security_ctx, challenge_str):
     :return: Tuple of (success, signature_hex) where signature_hex is hex-encoded signature
     """
     try:
-        # Import protobuf module
-        import os
-        import sys
-        current_dir = os.path.dirname(__file__)
-        config_dir = os.path.join(current_dir, '..', 'rmaker_prov', 'config')
-        if config_dir not in sys.path:
-            sys.path.insert(0, config_dir)
-        import esp_rmaker_chal_resp_pb2
+        from rmaker_tools.rmaker_prov.config import esp_rmaker_chal_resp_pb2
 
         # Encode challenge as UTF-8 bytes
         challenge_bytes = challenge_str.encode('utf-8')
