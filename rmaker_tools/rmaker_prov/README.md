@@ -103,7 +103,6 @@ provision_device(
 - `bleak>=0.20.0` - For BLE communication
 - `protobuf>=3.20.0` - Protocol buffer support
 - `cryptography` - Cryptographic operations
-- `future` - Python 2/3 compatibility
 
 ### Installation
 ```bash

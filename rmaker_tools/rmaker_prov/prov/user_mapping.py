@@ -14,10 +14,19 @@
 
 # APIs for interpreting and creating protobuf packets for `custom-config` protocomm endpoint
 
-from __future__ import print_function
-from future.utils import tobytes
-import sys
 import os
+import sys
+
+
+def _tobytes(data):
+    """Convert str or bytes to bytes using latin-1 encoding for str."""
+    if isinstance(data, bytes):
+        return data
+    if isinstance(data, str):
+        return data.encode('latin-1')
+    return bytes(data)
+
+
 prov_path = os.path.join(os.path.dirname(__file__),"../")
 sys.path.insert(0, prov_path)
 
@@ -60,14 +69,14 @@ def custom_cloud_config_request(security_ctx, userid, secretkey):
             # Fallback to old proto
             cmd = proto.custom_cloud_config_pb2.CloudConfigPayload()
             cmd.msg = proto.custom_cloud_config_pb2.TypeCmdGetSetDetails
-            cmd.cmd_get_set_details.UserID = tobytes(userid)
-            cmd.cmd_get_set_details.SecretKey = tobytes(secretkey)
+            cmd.cmd_get_set_details.UserID = _tobytes(userid)
+            cmd.cmd_get_set_details.SecretKey = _tobytes(secretkey)
     except:
         # Final fallback to old proto
         cmd = proto.custom_cloud_config_pb2.CloudConfigPayload()
         cmd.msg = proto.custom_cloud_config_pb2.TypeCmdGetSetDetails
-        cmd.cmd_get_set_details.UserID = tobytes(userid)
-        cmd.cmd_get_set_details.SecretKey = tobytes(secretkey)
+        cmd.cmd_get_set_details.UserID = _tobytes(userid)
+        cmd.cmd_get_set_details.SecretKey = _tobytes(secretkey)
 
     enc_cmd = security_ctx.encrypt_data(cmd.SerializeToString()).decode('latin-1')
     print_verbose(security_ctx, "Client -> Device (CustomConfig cmd) " + utils.str_to_hexstr(enc_cmd))
@@ -75,7 +84,7 @@ def custom_cloud_config_request(security_ctx, userid, secretkey):
 
 def custom_cloud_config_response(security_ctx, response_data):
     # Interpret protobuf response packet
-    decrypt = security_ctx.decrypt_data(tobytes(response_data))
+    decrypt = security_ctx.decrypt_data(_tobytes(response_data))
     
     # Try to use the newer RainMaker proto first, fallback to old one
     try:

@@ -2,14 +2,15 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-import webbrowser
-import socket
-import requests
-from importlib import resources
-from oauth2client import _helpers
-from six.moves import BaseHTTPServer, http_client, urllib
+import http.client
+import http.server
 import os
+import socket
 import sys
+import urllib.parse
+import webbrowser
+from importlib import resources
+import requests
 
 try:
     from rmaker_lib import configmanager
@@ -20,7 +21,18 @@ except ImportError as err:
     raise err
 
 
-class HttpdServer(BaseHTTPServer.HTTPServer):
+def _parse_unique_urlencoded(content):
+    """Parse URL-encoded query string where each key appears at most once."""
+    parsed = urllib.parse.parse_qs(content)
+    result = {}
+    for key, values in parsed.items():
+        if len(values) > 1:
+            raise ValueError(f'Multiple values for key {key}')
+        result[key] = values[0]
+    return result
+
+
+class HttpdServer(http.server.HTTPServer):
     """
     A server to handle requests on localhost.
 
@@ -30,7 +42,7 @@ class HttpdServer(BaseHTTPServer.HTTPServer):
     query_params = {}
 
 
-class HttpdRequestHandler(BaseHTTPServer.BaseHTTPRequestHandler):
+class HttpdRequestHandler(http.server.BaseHTTPRequestHandler):
     """
     A HTTP handler of requests on localhost.
     """
@@ -47,12 +59,12 @@ class HttpdRequestHandler(BaseHTTPServer.BaseHTTPRequestHandler):
         :rtype: None
         """
         log.debug('Loading the welcome page after successful login.')
-        self.send_response(http_client.OK)
+        self.send_response(http.client.OK)
         self.send_header('Content-type', 'text/html')
         self.send_header('Access-Control-Allow-Origin', '*')
         self.end_headers()
         parts = urllib.parse.urlparse(self.path)
-        query = _helpers.parse_unique_urlencoded(parts.query)
+        query = _parse_unique_urlencoded(parts.query)
         self.server.query_params = query
         try:
             index_file = resources.files('rmaker_cmd') / 'html' / 'welcome.html'

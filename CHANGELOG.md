@@ -7,8 +7,8 @@ All major changes to ESP RainMaker CLI will be documented in this file.
 - `rmaker_tools.common.security` and the Wi-Fi provisioning helpers in `rmaker_tools.common.prov` were failing when another top-level module named `proto` was installed.
 - The generated protobuf modules are imported as part of the `rmaker_tools` package. They are no longer loaded by file path under top-level names such as `proto`, `constants_pb2` or `session_pb2`, and each one is loaded once. `tools/gen_protos.sh` regenerates them and rewrites those imports.
 - Local control uses the protocomm modules in `rmaker_tools/rmaker_prov/protocomm/python/`. Its own copies (`constants_pb2`, `sec0_pb2`, `sec1_pb2`, `sec2_pb2` and `session_pb2` in `rmaker_tools/rmaker_local_ctrl/`) are removed.
-- Removed the unused setuptools runtime dependency. The dead `pkg_resources` fallback in `rmaker_cmd/browserlogin.py` is removed with it.
-- Moved the optional video streaming dependencies (`aiortc`, `opencv-python`, `numpy`) from base `requirements.txt` to the `stream` extra (`pip install "esp-rainmaker-cli[stream]"`).
+- Removed unused runtime dependencies (`setuptools`, `cmd2`, `click`, `packaging`, `pyparsing`, `pyelftools`, `pyserial`), replaced legacy `oauth2client`/`six` and `future` usage with Python 3 standard library equivalents, and declared `cryptography` explicitly. The dead `pkg_resources` fallback in `rmaker_cmd/browserlogin.py` is removed with `setuptools`.
+- Moved the optional video streaming dependencies (`aiortc`, `boto3`, `websockets`, `opencv-python`, `numpy`) from base `requirements.txt` to the `stream` extra (`pip install "esp-rainmaker-cli[stream]"`).
 
 ## [1.16.0] - 02-Dec-2026
 ### Added
