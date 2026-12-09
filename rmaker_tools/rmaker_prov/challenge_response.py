@@ -12,7 +12,10 @@ import requests
 import time
 from rmaker_lib.logger import log
 
-from rmaker_tools.rmaker_prov.config import esp_rmaker_chal_resp_pb2
+try:
+    from .config import esp_rmaker_chal_resp_pb2
+except ImportError:  # Loaded by file path in standalone esp_rainmaker_prov.py
+    from rmaker_tools.rmaker_prov.config import esp_rmaker_chal_resp_pb2
 
 # Human-readable status messages
 STATUS_MESSAGES = {

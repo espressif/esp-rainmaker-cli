@@ -183,7 +183,10 @@ async def sign_via_ch_resp(tp, security_ctx, challenge_str):
     :return: Tuple of (success, signature_hex) where signature_hex is hex-encoded signature
     """
     try:
-        from rmaker_tools.rmaker_prov.config import esp_rmaker_chal_resp_pb2
+        try:
+            from ..rmaker_prov.config import esp_rmaker_chal_resp_pb2
+        except ImportError:
+            from rmaker_tools.rmaker_prov.config import esp_rmaker_chal_resp_pb2
 
         # Encode challenge as UTF-8 bytes
         challenge_bytes = challenge_str.encode('utf-8')

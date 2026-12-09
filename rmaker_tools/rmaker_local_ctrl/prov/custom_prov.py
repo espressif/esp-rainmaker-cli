@@ -6,7 +6,7 @@
 
 try:
     from ...common.utils.convenience import str_to_bytes
-except ImportError:  # pragma: no cover - pip package fallback
+except ImportError:  # pragma: no cover - loaded as prov.custom_prov with no parent package
     from rmaker_tools.common.utils.convenience import str_to_bytes
 
 

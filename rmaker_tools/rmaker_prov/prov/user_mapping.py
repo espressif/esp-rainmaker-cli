@@ -14,9 +14,6 @@
 
 # APIs for interpreting and creating protobuf packets for `custom-config` protocomm endpoint
 
-import os
-import sys
-
 
 def _tobytes(data):
     """Convert str or bytes to bytes using latin-1 encoding for str."""
@@ -27,23 +24,10 @@ def _tobytes(data):
     return bytes(data)
 
 
-prov_path = os.path.join(os.path.dirname(__file__),"../")
-sys.path.insert(0, prov_path)
+def _str_to_hexstr(string):
+    """Return hex representation of a latin-1 string."""
+    return ''.join('{:02x}'.format(ord(c)) for c in string)
 
-try:
-    import utils
-    # Check if str_to_hexstr is available, if not add it
-    if not hasattr(utils, 'str_to_hexstr'):
-        def str_to_hexstr(string):
-            return ''.join('{:02x}'.format(ord(c)) for c in string)
-        utils.str_to_hexstr = str_to_hexstr
-except ImportError:
-    # Create minimal utils module with required functions
-    class UtilsModule:
-        @staticmethod
-        def str_to_hexstr(string):
-            return ''.join('{:02x}'.format(ord(c)) for c in string)
-    utils = UtilsModule()
 
 # The messages. By its full name, because this module is also loaded by its
 # file path (esp_rainmaker_prov.py) and as "prov.user_mapping"
@@ -79,7 +63,7 @@ def custom_cloud_config_request(security_ctx, userid, secretkey):
         cmd.cmd_get_set_details.SecretKey = _tobytes(secretkey)
 
     enc_cmd = security_ctx.encrypt_data(cmd.SerializeToString()).decode('latin-1')
-    print_verbose(security_ctx, "Client -> Device (CustomConfig cmd) " + utils.str_to_hexstr(enc_cmd))
+    print_verbose(security_ctx, "Client -> Device (CustomConfig cmd) " + _str_to_hexstr(enc_cmd))
     return enc_cmd
 
 def custom_cloud_config_response(security_ctx, response_data):

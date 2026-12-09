@@ -50,7 +50,7 @@ build_and_test_wheel:
     - if: $CI_COMMIT_BRANCH == "master"
   parallel:
     matrix:
-      - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+      - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
   image: python:${PYTHON_VERSION}
   script:
     - pip install --upgrade pip setuptools build wheel
