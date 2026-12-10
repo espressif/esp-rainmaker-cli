@@ -12,49 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os, sys
+# The messages generated from the .proto files, under one name. They are
+# ordinary modules of this package: none is loaded by its file path or
+# registered under a top-level name.
 
-def log_error(msg):
-    print(f"ERROR: {msg}")
+# protocomm component
+from ..protocomm.python import constants_pb2, sec0_pb2, sec1_pb2, sec2_pb2, session_pb2  # noqa: F401
 
-# Compatibility logger  
-class log:
-    @staticmethod
-    def error(msg):
-        log_error(msg)
+# wifi_provisioning component
+from ..wifi_provisioning.python import (  # noqa: F401
+    wifi_constants_pb2, wifi_config_pb2, wifi_scan_pb2, wifi_ctrl_pb2,
+)
 
-def _load_source(name, path):
-    try:
-        from importlib.machinery import SourceFileLoader
-        return SourceFileLoader(name, path).load_module()
-    except ImportError:
-        # importlib.machinery doesn't exists in Python 2 so we will use imp (deprecated in Python 3)
-        import imp
-        return imp.load_source(name, path)
-    except Exception as load_source_err:
-        log.error(load_source_err)
-        sys.exit(1)
+# custom_provisioning component
+from ..config import custom_cloud_config_pb2  # noqa: F401
 
-protocomm_path = os.path.dirname(__file__) + "/../protocomm/"
-wifi_prov_path = os.path.dirname(__file__) + "/../wifi_provisioning/"
-
-# protocomm component related python files generated from .proto files
-constants_pb2 = _load_source("constants_pb2", protocomm_path + "python/constants_pb2.py")
-sec0_pb2      = _load_source("sec0_pb2",      protocomm_path + "python/sec0_pb2.py")
-sec1_pb2      = _load_source("sec1_pb2",      protocomm_path + "python/sec1_pb2.py")
-sec2_pb2      = _load_source("sec2_pb2",      protocomm_path + "python/sec2_pb2.py")
-session_pb2   = _load_source("session_pb2",   protocomm_path + "python/session_pb2.py")
-
-# wifi_provisioning component related python files generated from .proto files
-wifi_constants_pb2 = _load_source("wifi_constants_pb2", wifi_prov_path + "python/wifi_constants_pb2.py")
-wifi_config_pb2    = _load_source("wifi_config_pb2",    wifi_prov_path + "python/wifi_config_pb2.py")
-wifi_scan_pb2      = _load_source("wifi_scan_pb2",      wifi_prov_path + "python/wifi_scan_pb2.py")
-wifi_ctrl_pb2      = _load_source("wifi_ctrl_pb2",      wifi_prov_path + "python/wifi_ctrl_pb2.py")
-
-# custom_provisioning component related python files generated from .proto files
-custom_cloud_config_pb2  = _load_source("custom_cloud_config_pb2",  os.path.join(os.path.dirname(__file__),"../") + "config/custom_cloud_config_pb2.py")
-
-# ESP RainMaker component related python files generated from .proto files
-esp_rmaker_user_mapping_pb2 = _load_source("esp_rmaker_user_mapping_pb2", os.path.join(os.path.dirname(__file__),"../") + "config/esp_rmaker_user_mapping_pb2.py")
-esp_rmaker_claim_pb2 = _load_source("esp_rmaker_claim_pb2", os.path.join(os.path.dirname(__file__),"../") + "config/esp_rmaker_claim_pb2.py")
-esp_rmaker_chal_resp_pb2 = _load_source("esp_rmaker_chal_resp_pb2", os.path.join(os.path.dirname(__file__),"../") + "config/esp_rmaker_chal_resp_pb2.py")
+# ESP RainMaker component
+from ..config import esp_rmaker_user_mapping_pb2, esp_rmaker_claim_pb2, esp_rmaker_chal_resp_pb2  # noqa: F401

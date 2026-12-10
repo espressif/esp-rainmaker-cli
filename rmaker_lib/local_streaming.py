@@ -402,7 +402,7 @@ async def start_local_streaming(node_id: str,
     then aiortc for the peer connection (same as KVS streaming).
     """
     if not AIORTC_AVAILABLE:
-        raise ImportError("aiortc is required for local streaming. Install with: pip install aiortc")
+        raise ImportError('aiortc is required for local streaming. Install with: pip install "esp-rainmaker-cli[stream]"')
 
     # Determine video display mode
     if stats_only:

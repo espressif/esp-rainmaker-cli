@@ -3,30 +3,9 @@
 
 """Protobuf helpers for Wi-Fi control (prov-ctrl) endpoint."""
 
-import os
-import sys
-
-# Import proto similar to other provisioning helpers so this works for
-# both pip-installed packages and repo checkouts.
-try:
-    import proto  # type: ignore
-except ImportError:  # pragma: no cover - fallback for editable installs
-    current_file = os.path.abspath(__file__)
-    rmaker_tools_dir = os.path.dirname(os.path.dirname(os.path.dirname(current_file)))
-    for parent in ('rmaker_prov', 'rmaker_local_ctrl'):
-        parent_dir = os.path.join(rmaker_tools_dir, parent)
-        proto_path = os.path.join(parent_dir, 'proto')
-        if os.path.exists(proto_path):
-            if parent_dir not in sys.path:
-                sys.path.insert(0, parent_dir)
-            try:
-                import proto  # type: ignore
-                break
-            except ImportError:
-                continue
-    else:
-        raise ImportError('Could not locate proto module for wifi_ctrl helpers')
-
+# The messages, imported as part of this package. A top-level module named
+# "proto" is not looked for, and sys.path is left alone.
+from ...rmaker_prov import proto
 from ..utils.convenience import str_to_bytes
 
 

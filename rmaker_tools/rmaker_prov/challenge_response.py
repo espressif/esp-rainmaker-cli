@@ -10,15 +10,12 @@ Challenge-Response based user-node association for ESP RainMaker
 import json
 import requests
 import time
-import os
-import sys
 from rmaker_lib.logger import log
 
-# Import protobuf module using absolute path
-current_dir = os.path.dirname(__file__)
-config_dir = os.path.join(current_dir, 'config')
-sys.path.insert(0, config_dir)
-import esp_rmaker_chal_resp_pb2
+try:
+    from .config import esp_rmaker_chal_resp_pb2
+except ImportError:  # Loaded by file path in standalone esp_rainmaker_prov.py
+    from rmaker_tools.rmaker_prov.config import esp_rmaker_chal_resp_pb2
 
 # Human-readable status messages
 STATUS_MESSAGES = {

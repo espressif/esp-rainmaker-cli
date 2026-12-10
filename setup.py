@@ -75,11 +75,21 @@ setup(
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
         "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
     ],
 
     python_requires = ">=3.9",
     setup_requires = (["wheel"] if "bdist_wheel" in sys.argv else []),
     install_requires = get_install_requires(),
+    extras_require = {
+        'stream': [
+            'aiortc>=1.6.0',
+            'boto3>=1.28.0',
+            'websockets>=11.0',
+            'opencv-python>=4.8.0',
+            'numpy>=1.24.0',
+        ],
+    },
     include_package_data = True,
     packages = find_packages(),
     package_data = {

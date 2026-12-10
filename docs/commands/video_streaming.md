@@ -14,14 +14,14 @@ The CLI acts as a WebRTC **viewer** — it negotiates a peer connection via the 
 Install the optional video streaming dependencies:
 
 ```bash
-pip install aiortc opencv-python numpy
+pip install "esp-rainmaker-cli[stream]"
 ```
 
 - `aiortc` — WebRTC peer connection and media handling
+- `boto3` — AWS Kinesis Video Streams signaling (cloud mode)
+- `websockets` — WebSocket signaling channel (cloud mode)
 - `opencv-python` — Video display window (optional if using `--stats-only`)
 - `numpy` — Required by opencv
-
-The base dependencies `boto3` and `websockets` are installed automatically with the CLI.
 
 ## Command Syntax
 

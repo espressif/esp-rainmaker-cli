@@ -31,7 +31,7 @@ except ImportError:
         from security.security0 import Security0
         from security.security1 import Security1
         from security.security2 import Security2
-    from proto import proto_lc
+    from rmaker_tools.rmaker_local_ctrl.proto import proto_lc
 
 # Property flags enum
 PROP_FLAG_READONLY = (1 << 0)
